@@ -88,17 +88,21 @@ body.minimal {
     background: #1d4ed8;
 }
 
-.forgot-password {
+/* Scoped to `.login` on purpose. These rules are meant for the
+   `<p class="forgot-password">` link under the login form -- but
+   forgot-password.phtml puts that same class on the *body*, so unscoped they
+   would centre and shrink the whole recovery page. */
+.login .forgot-password {
     text-align: center;
     font-size: 14px;
     margin-top: 30px;
 }
 
-.forgot-password a {
+.login .forgot-password a {
     color: #334155;
 }
 
-.forgot-password a:hover {
+.login .forgot-password a:hover {
     color: #2563eb;
 }
 
