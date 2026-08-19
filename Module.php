@@ -2,6 +2,8 @@
 namespace AdminLoginStyles;
 
 use Laminas\EventManager\SharedEventManagerInterface;
+use Laminas\Mvc\Controller\AbstractController;
+use Laminas\View\Renderer\PhpRenderer;
 use Omeka\Module\AbstractModule;
 
 /**
@@ -14,9 +16,28 @@ use Omeka\Module\AbstractModule;
  *
  * This module attaches a stylesheet to those pages and nothing else. It adds no
  * routes, no controllers and no database tables.
+ *
+ * Branding is applied by overriding CSS custom properties from an inline block,
+ * rather than by generating the whole stylesheet. The stylesheet stays a real
+ * static file the browser can cache; only the handful of values an
+ * administrator actually set are dynamic.
  */
 class Module extends AbstractModule
 {
+    public const SETTING_PRIMARY = 'admin_login_styles_primary';
+    public const SETTING_ACCENT = 'admin_login_styles_accent';
+    public const SETTING_FONT = 'admin_login_styles_font';
+    public const SETTING_HIDE_POWERED_BY = 'admin_login_styles_hide_powered_by';
+
+    /**
+     * Defaults, duplicated as the `var()` fallbacks in login.css.
+     *
+     * The stylesheet is the one that actually applies them; these exist so the
+     * configuration form can show an administrator what they are overriding.
+     */
+    private const DEFAULT_PRIMARY = '#334155';
+    private const DEFAULT_ACCENT = '#2563eb';
+
     public function attachListeners(SharedEventManagerInterface $sharedEventManager)
     {
         // One identifier covers all four pages. Omeka's `view.layout` event is
@@ -35,6 +56,192 @@ class Module extends AbstractModule
     public function addLoginStyles($event)
     {
         $view = $event->getTarget();
+        $settings = $this->getServiceLocator()->get('Omeka\Settings');
+
+        $font = self::safeFontFamily((string) $settings->get(self::SETTING_FONT, ''));
+
+        // Prepended so the font is requested before the stylesheet that uses
+        // it, and loaded as a link rather than an @import -- an @import inside
+        // login.css would serialise the two requests.
+        if ($font !== '') {
+            $view->headLink()->prependStylesheet(sprintf(
+                'https://fonts.googleapis.com/css2?family=%s&display=swap',
+                str_replace(' ', '+', $font)
+            ));
+        }
+
         $view->headLink()->appendStylesheet($view->assetUrl('css/login.css', 'AdminLoginStyles'));
+
+        // After the stylesheet: layout.phtml echoes headStyle() below
+        // headLink(), so these win without needing !important.
+        $overrides = $this->buildOverrides($settings, $font);
+        if ($overrides !== '') {
+            $view->headStyle()->appendStyle($overrides);
+        }
+    }
+
+    /**
+     * Build the inline override block, or '' when nothing is configured.
+     *
+     * Every value is re-validated here rather than trusted because it was
+     * checked on the way in. These strings are interpolated into a <style>
+     * block, so a value that escaped its declaration could restyle or hide
+     * arbitrary parts of the page. Validating at the point of output means that
+     * holds however the setting got into the database -- a hand-edited row, a
+     * restored backup, or a future migration.
+     */
+    private function buildOverrides($settings, string $font): string
+    {
+        $properties = [];
+
+        $primary = self::safeColour((string) $settings->get(self::SETTING_PRIMARY, ''));
+        if ($primary !== '') {
+            $properties[] = '--als-primary: ' . $primary;
+        }
+
+        $accent = self::safeColour((string) $settings->get(self::SETTING_ACCENT, ''));
+        if ($accent !== '') {
+            $properties[] = '--als-accent: ' . $accent;
+        }
+
+        if ($font !== '') {
+            $properties[] = '--als-font: "' . $font . '"';
+        }
+
+        $css = '';
+        if ($properties) {
+            $css .= ':root{' . implode(';', $properties) . '}';
+        }
+
+        // Omeka's attribution is left in place unless an administrator asks for
+        // it to go. Hiding it by default would be making that call for them.
+        if ($settings->get(self::SETTING_HIDE_POWERED_BY)) {
+            $css .= '.login footer .powered-by,.minimal footer .powered-by{display:none}';
+        }
+
+        return $css;
+    }
+
+    /**
+     * A 3- or 6-digit hex colour, lowercased, or '' if it is anything else.
+     */
+    private static function safeColour(string $value): string
+    {
+        $value = trim($value);
+
+        return preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $value)
+            ? strtolower($value)
+            : '';
+    }
+
+    /**
+     * A Google Fonts family name, or '' if it is anything else.
+     *
+     * The permitted set is deliberately narrower than what Google accepts: it
+     * contains no quote, backslash, comma or semicolon, which is what makes the
+     * value safe to drop into both a URL and a quoted CSS string with no
+     * further escaping.
+     */
+    private static function safeFontFamily(string $value): string
+    {
+        $value = trim($value);
+
+        return preg_match('/^[A-Za-z0-9][A-Za-z0-9 -]{0,63}$/', $value)
+            ? $value
+            : '';
+    }
+
+    public function getConfigForm(PhpRenderer $renderer)
+    {
+        $settings = $this->getServiceLocator()->get('Omeka\Settings');
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+        $field = function (string $name, string $label, string $value, string $placeholder, string $explanation) use ($e) {
+            return '<div class="field">'
+                . '<div class="field-meta"><label for="' . $name . '">' . $e($label) . '</label></div>'
+                . '<div class="inputs"><input type="text" name="' . $name . '" id="' . $name . '"'
+                . ' value="' . $e($value) . '" placeholder="' . $e($placeholder) . '" /></div>'
+                . '<p class="explanation">' . $explanation . '</p>'
+                . '</div>';
+        };
+
+        $html = $field(
+            self::SETTING_PRIMARY,
+            'Primary colour',
+            (string) $settings->get(self::SETTING_PRIMARY, ''),
+            self::DEFAULT_PRIMARY,
+            'Headings and link text. A 3- or 6-digit hex colour, e.g. <code>#334155</code>. '
+                . 'Leave blank for the default shown.'
+        );
+
+        $html .= $field(
+            self::SETTING_ACCENT,
+            'Accent colour',
+            (string) $settings->get(self::SETTING_ACCENT, ''),
+            self::DEFAULT_ACCENT,
+            'The log-in button. Its hover state is derived from this, so there is nothing '
+                . 'further to set. Leave blank for the default shown.'
+        );
+
+        $html .= $field(
+            self::SETTING_FONT,
+            'Heading font',
+            (string) $settings->get(self::SETTING_FONT, ''),
+            'e.g. Open Sans',
+            'A Google Fonts family name. <strong>Leave blank and no external request is made '
+                . 'at all</strong> — the page uses the system font stack. Only letters, digits, '
+                . 'spaces and hyphens are accepted.'
+        );
+
+        $html .= '<div class="field">'
+            . '<div class="field-meta"><label for="' . self::SETTING_HIDE_POWERED_BY . '">'
+            . 'Hide "Powered by Omeka S"</label></div>'
+            . '<div class="inputs"><input type="checkbox" name="' . self::SETTING_HIDE_POWERED_BY . '"'
+            . ' id="' . self::SETTING_HIDE_POWERED_BY . '" value="1"'
+            . ($settings->get(self::SETTING_HIDE_POWERED_BY) ? ' checked' : '') . ' /></div>'
+            . '<p class="explanation">Off by default. Omeka S is GPL software and removing its '
+            . 'attribution is permitted, but it is not a decision this module makes for you.</p>'
+            . '</div>';
+
+        return $html;
+    }
+
+    public function handleConfigForm(AbstractController $controller)
+    {
+        $settings = $this->getServiceLocator()->get('Omeka\Settings');
+        $params = $controller->params()->fromPost();
+
+        // Rejected input is reported rather than silently dropped. A colour
+        // that does not apply and does not complain is the kind of thing
+        // somebody debugs by clearing their browser cache for ten minutes.
+        $rejected = [];
+
+        foreach ([self::SETTING_PRIMARY => 'primary colour', self::SETTING_ACCENT => 'accent colour'] as $key => $label) {
+            $raw = trim((string) ($params[$key] ?? ''));
+            $safe = self::safeColour($raw);
+            if ($raw !== '' && $safe === '') {
+                $rejected[] = sprintf('%s ("%s" is not a hex colour)', $label, $raw);
+                continue;
+            }
+            $settings->set($key, $safe);
+        }
+
+        $rawFont = trim((string) ($params[self::SETTING_FONT] ?? ''));
+        $safeFont = self::safeFontFamily($rawFont);
+        if ($rawFont !== '' && $safeFont === '') {
+            $rejected[] = sprintf('heading font ("%s" contains unsupported characters)', $rawFont);
+        } else {
+            $settings->set(self::SETTING_FONT, $safeFont);
+        }
+
+        $settings->set(self::SETTING_HIDE_POWERED_BY, !empty($params[self::SETTING_HIDE_POWERED_BY]));
+
+        if ($rejected) {
+            $controller->messenger()->addError(
+                'Not saved: ' . implode('; ', $rejected) . '. Other settings were saved.'
+            );
+        }
+
+        return true;
     }
 }

@@ -14,10 +14,15 @@
  * styling password recovery and account activation.
  */
 
+/* The var() fallback covers only the *first* family in the stack, which is what
+   we want and is easy to misread as a mistake: with --als-font set the stack
+   becomes `"Chosen Font", BlinkMacSystemFont, …`, and without it
+   `-apple-system, BlinkMacSystemFont, …`. Either way the rest of the stack
+   still backs it up. */
 body.login,
 body.minimal {
     background: white;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--als-font, -apple-system), BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 .login #content,
@@ -32,7 +37,7 @@ body.minimal {
 
 .login #content h1,
 .minimal #content h1 {
-    color: #334155;
+    color: var(--als-primary, #334155);
     text-align: center;
     border-bottom: none;
 }
@@ -76,16 +81,18 @@ body.minimal {
 
 .login input[type="submit"],
 .minimal input[type="submit"] {
-    background: #2563eb;
+    background: var(--als-accent, #2563eb);
     color: white;
     border: none;
     border-radius: 4px;
     margin-top: 20px;
 }
 
+/* Derived rather than a fourth setting to configure. brightness() works
+   against whatever accent an administrator picked, light or dark. */
 .login input[type="submit"]:hover,
 .minimal input[type="submit"]:hover {
-    background: #1d4ed8;
+    filter: brightness(1.12);
 }
 
 /* Scoped to `.login` on purpose. These rules are meant for the
@@ -99,14 +106,9 @@ body.minimal {
 }
 
 .login .forgot-password a {
-    color: #334155;
+    color: var(--als-primary, #334155);
 }
 
 .login .forgot-password a:hover {
-    color: #2563eb;
-}
-
-.login footer .powered-by,
-.minimal footer .powered-by {
-    display: none;
+    color: var(--als-accent, #2563eb);
 }
