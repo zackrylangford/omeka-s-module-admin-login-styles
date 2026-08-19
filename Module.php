@@ -19,14 +19,14 @@ class Module extends AbstractModule
 {
     public function attachListeners(SharedEventManagerInterface $sharedEventManager)
     {
+        // One identifier covers all four pages. Omeka's `view.layout` event is
+        // triggered from the layout view script, and its identifier is the
+        // *routed controller* rather than the class doing the rendering (see
+        // Omeka\View\Helper\Trigger). All of login, logout, forgot-password and
+        // create-password route to Omeka\Controller\Login, so attaching here
+        // reaches every page this module styles -- and nothing else.
         $sharedEventManager->attach(
             'Omeka\Controller\Login',
-            'view.layout',
-            [$this, 'addLoginStyles']
-        );
-
-        $sharedEventManager->attach(
-            '*',
             'view.layout',
             [$this, 'addLoginStyles']
         );
