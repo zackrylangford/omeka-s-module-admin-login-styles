@@ -24,6 +24,7 @@ use Omeka\Module\AbstractModule;
  */
 class Module extends AbstractModule
 {
+    public const SETTING_HEADING = 'admin_login_styles_heading';
     public const SETTING_PRIMARY = 'admin_login_styles_primary';
     public const SETTING_ACCENT = 'admin_login_styles_accent';
     public const SETTING_FONT = 'admin_login_styles_font';
@@ -113,6 +114,22 @@ class Module extends AbstractModule
             $css .= ':root{' . implode(';', $properties) . '}';
         }
 
+        // Replaces the heading with CSS generated content rather than rewriting
+        // it in JavaScript. Scoped to `.login`: the forgot-password and
+        // create-password headings are instructions ("Forgot password"), and
+        // overwriting those with an institution's name would lose information
+        // the reader needs.
+        //
+        // line-height is zeroed alongside font-size because collapsing the type
+        // does not collapse an explicitly set line box, which would leave a gap
+        // above the replacement.
+        $heading = self::cssString((string) $settings->get(self::SETTING_HEADING, ''));
+        if ($heading !== '') {
+            $css .= '.login #content h1{font-size:0;line-height:0}'
+                . '.login #content h1::before{content:"' . $heading . '";'
+                . 'display:block;font-size:1.75rem;line-height:1.25}';
+        }
+
         // Omeka's attribution is left in place unless an administrator asks for
         // it to go. Hiding it by default would be making that call for them.
         if ($settings->get(self::SETTING_HIDE_POWERED_BY)) {
@@ -120,6 +137,33 @@ class Module extends AbstractModule
         }
 
         return $css;
+    }
+
+    /**
+     * Escape arbitrary text for use inside a double-quoted CSS string.
+     *
+     * Unlike the colour and font values this cannot be whitelisted — an
+     * institution's name may legitimately contain apostrophes, ampersands and
+     * punctuation — so it is escaped instead.
+     *
+     * `<` and `>` are escaped as hex even though they are harmless *within* a
+     * CSS string, because this string is emitted inside a <style> element and
+     * the HTML parser will end that element at the first `</style>` regardless
+     * of CSS quoting. Escaping the angle brackets means no input can produce
+     * that sequence, which is what keeps a stylesheet from becoming markup.
+     */
+    private static function cssString(string $value): string
+    {
+        // Control characters cannot appear literally in a CSS string.
+        $value = preg_replace('/[\x00-\x1F\x7F]/u', '', trim($value));
+        $value = mb_substr((string) $value, 0, 120);
+
+        // Backslash first: it must not re-escape the escapes added after it.
+        $value = str_replace('\\', '\\\\', $value);
+        $value = str_replace('"', '\\"', $value);
+
+        // Trailing space terminates a CSS hex escape.
+        return str_replace(['<', '>'], ['\\3C ', '\\3E '], $value);
     }
 
     /**
@@ -165,7 +209,20 @@ class Module extends AbstractModule
                 . '</div>';
         };
 
+        // The installation title is what most people will want here, and Omeka
+        // already knows it — offered as the placeholder rather than forced as a
+        // default, so leaving the field blank still means "change nothing".
         $html = $field(
+            self::SETTING_HEADING,
+            'Login heading',
+            (string) $settings->get(self::SETTING_HEADING, ''),
+            (string) $settings->get('installation_title', 'Log in'),
+            'Replaces "Log in" above the form. Leave blank to keep Omeka\'s wording. '
+                . 'Only the login page is affected — the password recovery and account '
+                . 'activation headings are instructions and are left alone.'
+        );
+
+        $html .= $field(
             self::SETTING_PRIMARY,
             'Primary colour',
             (string) $settings->get(self::SETTING_PRIMARY, ''),
@@ -215,6 +272,11 @@ class Module extends AbstractModule
         // that does not apply and does not complain is the kind of thing
         // somebody debugs by clearing their browser cache for ten minutes.
         $rejected = [];
+
+        // Stored raw. It is escaped at the point it is written into CSS, not
+        // here — storing a pre-escaped value would mean the form redisplayed
+        // backslashes the administrator never typed.
+        $settings->set(self::SETTING_HEADING, trim((string) ($params[self::SETTING_HEADING] ?? '')));
 
         foreach ([self::SETTING_PRIMARY => 'primary colour', self::SETTING_ACCENT => 'accent colour'] as $key => $label) {
             $raw = trim((string) ($params[$key] ?? ''));
