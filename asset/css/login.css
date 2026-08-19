@@ -1,0 +1,108 @@
+/*
+ * Styles for the Omeka S login, forgot-password and create-password pages.
+ *
+ * Every rule is written twice, against `.login` and against `.minimal`. That is
+ * deliberate and load-bearing rather than duplication:
+ *
+ *   - `layout.phtml` puts `minimal` on the body of every page that uses the
+ *     stripped-down layout.
+ *   - `login.phtml` adds `login`, `forgot-password.phtml` adds
+ *     `forgot-password`, and `create-password.phtml` adds `activate`.
+ *
+ * So `.login` reaches the login form, and `.minimal` is the only selector that
+ * reaches the other two pages. Collapsing them to one would silently stop
+ * styling password recovery and account activation.
+ */
+
+body.login,
+body.minimal {
+    background: white;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.login #content,
+.minimal #content {
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 40px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.login #content h1,
+.minimal #content h1 {
+    color: #334155;
+    text-align: center;
+    border-bottom: none;
+}
+
+/* Omeka's admin styles give form rows a grey ground that reads as a mistake
+   against a white card. */
+.login .field,
+.minimal .field {
+    background-color: transparent !important;
+    margin-bottom: 20px;
+}
+
+.login .field .inputs,
+.minimal .field .inputs {
+    background-color: transparent !important;
+}
+
+.login input[type="text"],
+.login input[type="password"],
+.login input[type="email"],
+.minimal input[type="text"],
+.minimal input[type="password"],
+.minimal input[type="email"] {
+    background-color: white !important;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+}
+
+/* Chrome paints its own yellow over autofilled fields and ignores
+   background-color. An inset shadow the width of the field is the only thing
+   that reliably covers it. */
+.login input[type="text"]:-webkit-autofill,
+.login input[type="password"]:-webkit-autofill,
+.login input[type="email"]:-webkit-autofill,
+.minimal input[type="text"]:-webkit-autofill,
+.minimal input[type="password"]:-webkit-autofill,
+.minimal input[type="email"]:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px white inset !important;
+    box-shadow: 0 0 0 1000px white inset !important;
+}
+
+.login input[type="submit"],
+.minimal input[type="submit"] {
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    margin-top: 20px;
+}
+
+.login input[type="submit"]:hover,
+.minimal input[type="submit"]:hover {
+    background: #1d4ed8;
+}
+
+.forgot-password {
+    text-align: center;
+    font-size: 14px;
+    margin-top: 30px;
+}
+
+.forgot-password a {
+    color: #334155;
+}
+
+.forgot-password a:hover {
+    color: #2563eb;
+}
+
+.login footer .powered-by,
+.minimal footer .powered-by {
+    display: none;
+}
