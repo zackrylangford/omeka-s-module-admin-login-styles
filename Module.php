@@ -200,24 +200,52 @@ class Module extends AbstractModule
         $settings = $this->getServiceLocator()->get('Omeka\Settings');
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
-        $field = function (string $name, string $label, string $value, string $placeholder, string $explanation) use ($e) {
+        // No placeholder carries a usable value. Putting the default hex in the
+        // placeholder attribute was this form's worst idea: a greyed-out
+        // `#334155` sitting in an empty field reads as something to type, and on
+        // the first real install all three fields were saved as their own
+        // placeholders — a blue button on a red-branded site, with the module
+        // doing exactly what it had been told. "Leave blank for the default
+        // shown" in the explanation was not enough to counteract it.
+        //
+        // Instead: the field is empty, and a rendered line states what is
+        // actually in force. That is strictly more informative than a hint,
+        // because it distinguishes "unset, using the default" from "set to the
+        // same value as the default".
+        $field = function (string $name, string $label, string $value, string $inForce, string $explanation) use ($e) {
             return '<div class="field">'
                 . '<div class="field-meta"><label for="' . $name . '">' . $e($label) . '</label></div>'
                 . '<div class="inputs"><input type="text" name="' . $name . '" id="' . $name . '"'
-                . ' value="' . $e($value) . '" placeholder="' . $e($placeholder) . '" /></div>'
-                . '<p class="explanation">' . $explanation . '</p>'
+                . ' value="' . $e($value) . '" /></div>'
+                . '<p class="explanation">' . $inForce . ' ' . $explanation . '</p>'
                 . '</div>';
         };
 
-        // The installation title is what most people will want here, and Omeka
-        // already knows it — offered as the placeholder rather than forced as a
-        // default, so leaving the field blank still means "change nothing".
+        // "In force" for a text setting: the stored value, or the default with
+        // the reason it applies.
+        $inForce = function (string $value, string $fallback) use ($e) {
+            return $value !== ''
+                ? '<strong>In use:</strong> <code>' . $e($value) . '</code>.'
+                : '<strong>Unset</strong>, so <code>' . $e($fallback) . '</code> applies.';
+        };
+
+        // The installation title is suggested in prose rather than offered in
+        // the field, for the same reason the colours are: anything sitting in an
+        // empty input gets typed.
+        $heading = (string) $settings->get(self::SETTING_HEADING, '');
+        $installationTitle = (string) $settings->get('installation_title', '');
         $html = $field(
             self::SETTING_HEADING,
             'Login heading',
-            (string) $settings->get(self::SETTING_HEADING, ''),
-            (string) $settings->get('installation_title', 'Log in'),
-            'Replaces "Log in" above the form. Leave blank to keep Omeka\'s wording. '
+            $heading,
+            $heading !== ''
+                ? '<strong>In use:</strong> <code>' . $e($heading) . '</code>.'
+                : '<strong>Unset</strong>, so Omeka\'s own "Log in" is left alone.',
+            'Replaces "Log in" above the form. '
+                . ($installationTitle !== ''
+                    ? 'Your installation title is <code>' . $e($installationTitle) . '</code>, '
+                        . 'which is usually what you want here. '
+                    : '')
                 . 'Only the login page is affected — the password recovery and account '
                 . 'activation headings are instructions and are left alone.'
         );
@@ -226,28 +254,31 @@ class Module extends AbstractModule
             self::SETTING_PRIMARY,
             'Primary colour',
             (string) $settings->get(self::SETTING_PRIMARY, ''),
-            self::DEFAULT_PRIMARY,
-            'Headings and link text. A 3- or 6-digit hex colour, e.g. <code>#334155</code>. '
-                . 'Leave blank for the default shown.'
+            $inForce((string) $settings->get(self::SETTING_PRIMARY, ''), self::DEFAULT_PRIMARY),
+            'Headings and link text. A 3- or 6-digit hex colour. Leave blank to use the default.'
         );
 
         $html .= $field(
             self::SETTING_ACCENT,
             'Accent colour',
             (string) $settings->get(self::SETTING_ACCENT, ''),
-            self::DEFAULT_ACCENT,
+            $inForce((string) $settings->get(self::SETTING_ACCENT, ''), self::DEFAULT_ACCENT),
             'The log-in button. Its hover state is derived from this, so there is nothing '
-                . 'further to set. Leave blank for the default shown.'
+                . 'further to set. Leave blank to use the default.'
         );
 
+        $font = (string) $settings->get(self::SETTING_FONT, '');
         $html .= $field(
             self::SETTING_FONT,
             'Heading font',
-            (string) $settings->get(self::SETTING_FONT, ''),
-            'e.g. Open Sans',
-            'A Google Fonts family name. <strong>Leave blank and no external request is made '
-                . 'at all</strong> — the page uses the system font stack. Only letters, digits, '
-                . 'spaces and hyphens are accepted.'
+            $font,
+            $font !== ''
+                ? '<strong>In use:</strong> <code>' . $e($font) . '</code>, loaded from Google Fonts.'
+                : '<strong>Unset</strong>, so the system font stack applies and '
+                    . '<strong>no external request is made at all</strong>.',
+            'A Google Fonts family name such as Roboto or Playfair Display. Only letters, '
+                . 'digits, spaces and hyphens are accepted. Leave blank if this installation '
+                . 'must not call out to Google.'
         );
 
         $html .= '<div class="field">'

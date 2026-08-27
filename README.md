@@ -42,6 +42,12 @@ of them is optional.
 With nothing configured the module still applies its card layout and the
 autofill fix, using the neutral defaults above. It never renders half-branded.
 
+Each field states what is actually in force — either the value you set, or the
+default and why it applies. Nothing sits in an empty input as a hint, on purpose:
+an earlier version put each default hex in the field's `placeholder`, and on a
+real install all three were saved as their own placeholder values, producing a
+blue button on a red-branded site.
+
 **Login heading** takes any text. Your installation title is offered as the
 field's placeholder, since Omeka already knows it and it is usually what you
 want — but it is a suggestion, not a default. Only the login page is affected;
