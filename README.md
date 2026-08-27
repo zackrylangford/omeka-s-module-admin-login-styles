@@ -48,9 +48,10 @@ an earlier version put each default hex in the field's `placeholder`, and on a
 real install all three were saved as their own placeholder values, producing a
 blue button on a red-branded site.
 
-**Login heading** takes any text. Your installation title is offered as the
-field's placeholder, since Omeka already knows it and it is usually what you
-want — but it is a suggestion, not a default. Only the login page is affected;
+**Login heading** takes any text. The form names your installation title in its
+help text, since Omeka already knows it and it is usually what you want — as a
+suggestion in prose, not pre-filled into the field. Only the login page is
+affected;
 the password-recovery and account-activation headings are instructions
 ("Forgot password"), and replacing those with an institution's name would remove
 something the reader needs.
@@ -58,8 +59,8 @@ something the reader needs.
 **Colours** must be 3- or 6-digit hex, e.g. `#334155` or `#abc`. Anything else
 is rejected with a message rather than silently ignored.
 
-**Heading font** is a Google Fonts family name, e.g. `Open Sans`. Letters,
-digits, spaces and hyphens only. Leave it blank if your institution cannot make
+**Heading font** is a Google Fonts family name — Roboto, Playfair Display.
+Letters, digits, spaces and hyphens only. Leave it blank if your institution cannot make
 requests to Google — nothing is loaded from an external host in that case.
 
 ## How the styling is applied
